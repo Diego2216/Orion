@@ -133,33 +133,26 @@ body.mockfeed #chartPanel,body.mockfeed #boleta,body.mockfeed #right,body.mockfe
     <div class="pill" id="pillConn"><i class="dot"></i>CONEXÃO MT5 <span style="color:#ffc857">OFFLINE</span></div>
     <div class="pill"><i class="dot"></i>DADOS B3 <span style="color:#ffc857">DEMO</span></div>
     <button class="modebtn" id="btnModeLive">AO VIVO</button>
+    <button class="modebtn" id="btnModeDemo" title="Demonstração com dados fictícios gerados localmente">DEMO</button>
     <button class="modebtn on" id="btnModeReplay">REPLAY</button>
     <div class="pill"><i class="dot"></i><span id="pillFeed">REPLAY</span> <span id="clock">--:--:--</span> BRT</div>
+    <div class="pill" id="demoBadge">DEMONSTRAÇÃO — DADOS FICTÍCIOS</div>
     <div class="pill" id="pillRuntime">EXECUÇÃO BLOQUEADA</div>
   </div>
 </div>
 
 <div id="sidebar">
   <div class="side on" title="Cockpit"><span class="ic">◈</span>COCKPIT</div>
-  <div class="side" title="Gráficos"><span class="ic">▤</span>GRÁFICOS</div>
-  <div class="side" title="Estratégias"><span class="ic">⌘</span>ESTRAT.</div>
-  <div class="side" title="Mercados"><span class="ic">◉</span>MERCADOS</div>
-  <div class="side" title="Notícias"><span class="ic">▦</span>NOTÍCIAS</div>
-  <div class="side" title="Relatórios"><span class="ic">▥</span>RELAT.</div>
-  <div class="side" title="Configurações"><span class="ic">⚙</span>CONFIG</div>
+  <div class="side" hidden title="Gráficos"><span class="ic">▤</span>GRÁFICOS</div>
+  <div class="side" hidden title="Estratégias"><span class="ic">⌘</span>ESTRAT.</div>
+  <div class="side" hidden title="Mercados"><span class="ic">◉</span>MERCADOS</div>
+  <div class="side" hidden title="Notícias"><span class="ic">▦</span>NOTÍCIAS</div>
+  <div class="side" hidden title="Relatórios"><span class="ic">▥</span>RELAT.</div>
+  <div class="side" hidden title="Configurações"><span class="ic">⚙</span>CONFIG</div>
 </div>
 
 <div id="ticker">
   <div class="tk on" id="tkMain">WIN <small id="tkMainPx">--</small></div>
-  <div class="tk">WDO <small>—</small></div>
-  <div class="tk">INDFUT <small>—</small></div>
-  <div class="tk">PETR4 <small>—</small></div>
-  <div class="tk">VALE3 <small>—</small></div>
-  <div class="tk">IBOV <small>—</small></div>
-  <div class="tk">SPX <small>—</small></div>
-  <div class="tk">DXY <small>—</small></div>
-  <div class="tk">BTCUSD <small>—</small></div>
-  <div class="tk" style="opacity:.5">+ adicionar</div>
 </div>
 
 <div id="wrap">
@@ -230,7 +223,7 @@ body.mockfeed #chartPanel,body.mockfeed #boleta,body.mockfeed #right,body.mockfe
     </div>
     <div class="panel" id="stratPanel">
       <div class="hd" id="stratHd">RESUMO <span class="neon">★</span></div>
-      <div id="stratBody"><div class="sr"><span>TRADES</span><b id="srN">0</b></div>
+      <div id="stratBody"><canvas id="equity"></canvas><div class="sr"><span>TRADES</span><b id="srN">0</b></div>
         <div class="sr"><span>WIN RATE</span><b class="neon" id="srWin">—</b></div>
         <div class="sr"><span>LIQUIDADO</span><b id="srNet">—</b></div>
         <div class="sr"><span>PNL MÁX / MÍN</span><b class="neon" id="srMax">—</b></div></div>
@@ -252,7 +245,7 @@ body.mockfeed #chartPanel,body.mockfeed #boleta,body.mockfeed #right,body.mockfe
     <input type="range" id="rpSlider" min="0" max="1000" value="0">
   </div>
   <select id="fxQuality" title="Qualidade gráfica dos efeitos"></select>
-  <button id="btnTheme" title="Tema">◐</button>
+  <button id="btnTheme" title="Tema" hidden>◐</button>
   <span id="stMsg"></span>
 </div>
 
@@ -279,7 +272,7 @@ const MAX_DAILY_LOSS_PCT=3;
 let MODE='replay',EVENTS=null,DIA=null,TF='300',FID='sample',SPEED=1,T=0,playing=false,raf=null,last=0,VCACHE=null,VIEW=null,
     ZOOM=0,BARW=0,VZOOM=1,VPAN=0,EIXO='auto',NIVEIS=false,ESTUDO='mm',FOLLOW=true,ANCHOR_T=null,DRAG=null,VDRAG=null,HOVER=null,SEL_TRADE=null,
     TICKS={},TICK_LOADING={},LASTBARS=[],LASTSTS={},DAYHI=null,DAYLO=null,DAYOPEN=null,DAYMAX=null,DAYMIN=null,DAYVWAP=null,PREV_CLOSE=null,
-    LIVE=null,LIVE_BARS=[],LIVE_TIMER=null,HIST_CACHE={};
+    LIVE=null,LIVE_BARS=[],LIVE_TIMER=null,HIST_CACHE={},DEMO_EV=null,DEMO_SEED=1,REPLAY_DIA=null;
 
 function setMsg(t){el('stMsg').textContent=t||'';}
 function setSpeed(v){SPEED=Math.max(1,Math.min(120,Number(v)||1));el('rpSpeed').value=[1,2,5,10,20,60].includes(SPEED)?String(SPEED):'';el('speedNum').value=SPEED;saveCfg();}
@@ -324,35 +317,35 @@ function buildBars(idx){const pts=tickPoints(),tfMs=Number(TF)*1000;if(!pts||!pt
     if(!c||c[0]!==bk){if(c)VCACHE.bars.push(c);c=[bk,tk.o,tk.h,tk.l,tk.c,tk.v,tk.d,0,1,tk.t];VCACHE.cur=c;}
     else{c[2]=Math.max(c[2],tk.h);c[3]=Math.min(c[3],tk.l);c[4]=tk.c;c[5]+=tk.v;c[6]+=tk.d;c[8]++;c[9]=tk.t;}}
   VCACHE.idx=n;const out=VCACHE.bars.slice();if(VCACHE.cur)out.push(VCACHE.cur.slice());return out;}
-function barsFromEvents(bars){if(TF==='300')return bars;const tfMs=Number(TF)*1000,g={};
-  for(const x of bars){const k=Math.floor(x[0]/tfMs);if(!g[k])g[k]=[k*tfMs,x[1],x[2],x[3],x[4],x[5],0,0,0,x[6]];else{const a=g[k];a[2]=Math.max(a[2],x[2]);a[3]=Math.min(a[3],x[3]);a[4]=x[4];a[5]+=x[5];a[9]=x[6];}}
+function barsFromEvents(bars){if(Number(TF)*1000===srcTfMs())return bars;const tfMs=Number(TF)*1000,g={},dv=x=>MODE==='demo'?(x[6]||0):0;
+  for(const x of bars){const k=Math.floor(x[0]/tfMs);if(!g[k])g[k]=[k*tfMs,x[1],x[2],x[3],x[4],x[5],dv(x),0,0,x[6]];else{const a=g[k];a[2]=Math.max(a[2],x[2]);a[3]=Math.min(a[3],x[3]);a[4]=x[4];a[5]+=x[5];a[6]+=dv(x);a[9]=x[6];}}
   return Object.keys(g).sort((a,b)=>a-b).map(k=>g[k]);}
 function barsFor(){if(MODE==='live')return LIVE_BARS;
   const w=tickWindow();if(w)return buildBars(upperBound(tickPoints(),w[0]+T*(w[1]-w[0])));
-  if(!EVENTS||!DIA||!EVENTS.dates[DIA])return [];
-  const all=barsFromEvents(EVENTS.dates[DIA].bars),t0=all[0][0],t1=all[all.length-1][0]+60000;
+  if(!SRC()||!DIA||!SRC().dates[DIA])return [];
+  const all=barsFromEvents(SRC().dates[DIA].bars),t0=all[0][0],t1=all[all.length-1][0]+60000;
   return all.slice(0,Math.max(1,upperBound(all,t0+T*(t1-t0))));}
 function windowRange(){if(MODE==='live')return LIVE_BARS.length?[LIVE_BARS[0][0],LIVE_BARS[LIVE_BARS.length-1][0]+60000]:null;
   const w=tickWindow();if(w)return w;
-  if(!EVENTS||!DIA||!EVENTS.dates[DIA])return null;
-  const all=barsFromEvents(EVENTS.dates[DIA].bars);if(!all.length)return null;
+  if(!SRC()||!DIA||!SRC().dates[DIA])return null;
+  const all=barsFromEvents(SRC().dates[DIA].bars);if(!all.length)return null;
   return [all[0][0],all[all.length-1][0]+60000];}
 function historyBars(){
-  if(!EVENTS||!DIA)return [];
+  if(!SRC()||!DIA)return [];
   const key=DIA+'_'+TF;
   if(HIST_CACHE[key])return HIST_CACHE[key];
-  const dias=Object.keys(EVENTS.dates).sort().filter(d=>d<DIA);
+  const dias=Object.keys(SRC().dates).sort().filter(d=>d<DIA);
   let out=[];
-  for(const d of dias){const src=EVENTS.dates[d].bars;if(src&&src.length)out=out.concat(barsFromEvents(src));}
+  for(const d of dias){const src=SRC().dates[d].bars;if(src&&src.length)out=out.concat(barsFromEvents(src));}
   HIST_CACHE[key]=out;return out;
 }
-function computeDayStats(){const base=(EVENTS&&EVENTS.dates[DIA])?EVENTS.dates[DIA].bars:null;
+function computeDayStats(){const base=(SRC()&&SRC().dates[DIA])?SRC().dates[DIA].bars:null;
   DAYHI=DAYLO=DAYOPEN=DAYMAX=DAYMIN=DAYVWAP=PREV_CLOSE=null;if(!base||!base.length)return;
   let hi=-Infinity,lo=Infinity,num=0,den=0;
   for(const b of base){if(b[2]>hi)hi=b[2];if(b[3]<lo)lo=b[3];const v=b[5]||1;num+=((b[2]+b[3]+b[4])/3)*v;den+=v;}
   const pad=(hi-lo)*0.05||5;DAYHI=hi+pad;DAYLO=lo-pad;DAYOPEN=base[0][1];DAYMAX=hi;DAYMIN=lo;DAYVWAP=den?num/den:null;
-  const dias=Object.keys(EVENTS.dates).sort(),i=dias.indexOf(DIA);
-  if(i>0){const pb=EVENTS.dates[dias[i-1]].bars;if(pb&&pb.length)PREV_CLOSE=pb[pb.length-1][4];}}
+  const dias=Object.keys(SRC().dates).sort(),i=dias.indexOf(DIA);
+  if(i>0){const pb=SRC().dates[dias[i-1]].bars;if(pb&&pb.length)PREV_CLOSE=pb[pb.length-1][4];}}
 function sma(arr,p){if(arr.length<p)return null;let s=0;for(let i=arr.length-p;i<arr.length;i++)s+=arr[i];return s/p;}
 
 function renderChart(bars,now,sts){
@@ -441,7 +434,7 @@ cv.addEventListener('mouseleave',()=>{tip.style.display='none';HOVER=null;});
 
 /* --------------------------- REPLAY --------------------------- */
 function strategiesAt(now){const sts={};for(const k of KEYS)sts[k]=[];
-  if(!EVENTS||!DIA||!EVENTS.dates[DIA])return sts;const node=EVENTS.dates[DIA];
+  if(!SRC()||!DIA||!SRC().dates[DIA])return sts;const node=SRC().dates[DIA];
   for(const k of KEYS){const all=((node.strategies||{})[k]||{}).trades||[];
     sts[k]=all.filter(t=>t.entry_ns/1e6<=now).map(t=>({entry_ns:t.entry_ns,exit_ns:t.exit_ns,entry_px:t.entry_px,exit_px:t.exit_px,dir:t.dir,pnl:t.pnl,closed:t.exit_ns/1e6<=now}));}
   return sts;}
@@ -491,6 +484,7 @@ function setAgg(pct,buy,sell,net){
   el('aggRing').style.borderColor=pct==null||pct>=50?'#00f5b8':'#ff5a6e';
   el('aggBuy').textContent=buy;el('aggSell').textContent=sell;el('aggNet').textContent=net;}
 function renderBoleta(list,now,last){
+  drawEquity(list);
   const closed=list.filter(t=>t.closed),liq=closed.reduce((a,t)=>a+t.pnl,0),g=closed.filter(t=>t.pnl>0).length,l=closed.filter(t=>t.pnl<0).length,aberto=list.find(t=>!t.closed);
   el('btCount').textContent=list.length+' op.';
   el('btNet').textContent=money(liq);el('btNet').className=liq>0?'neon':liq<0?'red':'';el('btG').textContent=g;el('btL').textContent=l;
@@ -507,7 +501,7 @@ function renderBoleta(list,now,last){
     const dt=t.dir>0?'<span class="dirC">C</span>':'<span class="dirV">V</span>';
     html+=`<div class="btRow ${cls}" data-ns="${t.entry_ns}"><span>${i+1}</span><span>${hhmm(t.entry_ns/1e6)}</span><span>${dt}</span><span>${fmt(t.entry_px)}</span><span>${t.closed?fmt(t.exit_px):'—'}</span><span>${pts>=0?'+':''}${fmt(pts)}</span><span>${t.closed?(pnl>=0?'+':'')+fmt(pnl):'ABERTA'}</span></div>`;});
   box.innerHTML=html||'<div class="empty">NENHUMA OPERAÇÃO ATÉ AQUI</div>';
-  box.querySelectorAll('.btRow').forEach(r=>r.onclick=()=>{if(MODE!=='replay')return;pausePlay();SEL_TRADE=Number(r.dataset.ns);const w=windowRange();if(!w)return;
+  box.querySelectorAll('.btRow').forEach(r=>r.onclick=()=>{if(MODE==='live')return;pausePlay();SEL_TRADE=Number(r.dataset.ns);const w=windowRange();if(!w)return;
     T=Math.max(0,Math.min(1,(SEL_TRADE/1e6-w[0])/(w[1]-w[0])));el('rpSlider').value=Math.round(T*1000);VCACHE=null;renderReplay();});
   if(stick)box.scrollTop=box.scrollHeight;
   el('srN').textContent=list.length;el('srWin').textContent=closed.length?Math.round(100*g/closed.length)+'%':'—';
@@ -516,30 +510,99 @@ function renderBoleta(list,now,last){
 }
 function renderReplay(){
   if(MODE==='live')return;
-  if(!DIA||!EVENTS)return;
+  if(!DIA||!SRC())return;
   const w=windowRange(),b=barsFor();if(!b.length){setMsg('Sem dados de velas');return;}
   const t0=w?w[0]:b[0][0],t1=w?w[1]:b[b.length-1][0]+60000,now=w?(w[0]+T*(w[1]-w[0])):t0+T*(t1-t0);
   const sts=strategiesAt(now),cur=b[b.length-1],last=cur[4];
   LASTBARS=b;LASTSTS=sts;
-  const sym=(EVENTS.dates[DIA]&&EVENTS.dates[DIA].symbol)||'WIN';
+  const sym=(SRC().dates[DIA]&&SRC().dates[DIA].symbol)||'WIN';
   const ref=PREV_CLOSE||DAYOPEN,v=ref?((last-ref)/ref*100):null;
   const tfMin=Number(TF)*1000,minInBar=Math.floor(((now-cur[0])%tfMin)/1000);
   setHeader(sym,last,DAYOPEN,Math.max(DAYMAX,last),Math.min(DAYMIN,last),DAYVWAP,v,
-    DIA.slice(6,8)+'/'+DIA.slice(4,6)+'/'+DIA.slice(0,4),hhmm(now),
+    dayLabel(),hhmm(now),
     'VELA '+hm(cur[0])+' +'+minInBar+'s · DEC '+dur(now-t0)+' · REST '+dur(t1-now));
   const list=sts[KEYS[0]]||[],aberto=list.find(t=>!t.closed),closed=list.filter(t=>t.closed),liq=closed.reduce((a,t)=>a+t.pnl,0);
   const wr=closed.length?Math.round(100*closed.filter(t=>t.pnl>0).length/closed.length):null;
-  setDecisionRing(wr,aberto?(aberto.dir>0?'COMPRA':'VENDA'):'AGUARDANDO','REPLAY · PORTS ROBUST · '+list.length+' OP.',aberto?(aberto.dir>0?'neon':'red'):'amber');
+  setDecisionRing(wr,aberto?(aberto.dir>0?'COMPRA':'VENDA'):'AGUARDANDO',tagRep()+' · '+list.length+' OP.',aberto?(aberto.dir>0?'neon':'red'):'amber');
   setBias(last>DAYOPEN?'ALTA':'BAIXA',last>DAYOPEN?'▲ ALTA':'▼ BAIXA',(cur[6]>=0?'+':'')+fmt(cur[6]||0),money(liq),last>DAYOPEN?'neon':'red');
-  el('decLbl').textContent='SINAL DO REPLAY';el('bookSrc').textContent='indisponível no replay';setBook(null);
-  setTape([]);setFlow(b);
+  if(MODE==='demo'){el('decLbl').textContent='SINAL FICTÍCIO';el('bookSrc').textContent='FICTÍCIO · GERADO';setBook(demoBook(b));setTape(demoTape(b));}
+  else{el('decLbl').textContent='SINAL DO REPLAY';el('bookSrc').textContent='indisponível no replay';setBook(null);setTape([]);}
+  setFlow(b);
   const buy=closed.filter(t=>t.pnl>0).reduce((a,t)=>a+t.pnl,0),sell=Math.abs(closed.filter(t=>t.pnl<0).reduce((a,t)=>a+t.pnl,0));
   setAgg(wr,money(buy),money(sell),(liq>=0?'+':'')+money(liq));
   el('aggHd').innerHTML='RESULTADO POR OPERAÇÃO <span class="neon">●</span>';
-  el('stratHd').innerHTML='PORTS ROBUST · RESUMO <span class="neon">★</span>';
+  el('stratHd').innerHTML=(MODE==='demo'?'RESUMO FICTÍCIO':'PORTS ROBUST · RESUMO')+' <span class="neon">★</span>';
   el('boletaHd').innerHTML='BOLETA · OPERAÇÕES <span class="neon" id="btCount">'+list.length+' op.</span>';
   renderBoleta(list,now,last);renderChart(b,now,sts);
 }
+
+/* --------------------------- DEMO (dados fictícios, gerador determinístico) --------------------------- */
+function SRC(){return MODE==='demo'?DEMO_EV:EVENTS;}
+function srcTfMs(){return MODE==='demo'?60000:300000;}
+function dayLabel(){return MODE==='demo'?DEMO_EV.dates.DEMO.label:DIA.slice(6,8)+'/'+DIA.slice(4,6)+'/'+DIA.slice(0,4);}
+function tagRep(){return MODE==='demo'?'DEMO · MM 5/20 FICTÍCIO':'REPLAY · PORTS ROBUST';}
+function demoRng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+function demoHash(n){const x=Math.sin(n*12.9898)*43758.5453;return x-Math.floor(x);}
+function demoSession(seed){
+  const rnd=demoRng(seed*7919+13),ini=new Date();ini.setHours(9,0,0,0);
+  const t0=ini.getTime(),N=600,bars=[];let px=128000,drift=0,left=0;
+  for(let i=0;i<N;i++){
+    if(left<=0){drift=(rnd()-0.5)*10;left=50+Math.floor(rnd()*70);}
+    left--;
+    const o=px,move=drift+(rnd()-0.5)*30,c=Math.round((o+move)/5)*5;
+    const hi=Math.max(o,c)+Math.round(rnd()*4)*5,lo=Math.min(o,c)-Math.round(rnd()*4)*5;
+    const v=Math.round(150+rnd()*350+Math.abs(move)*6);
+    const share=Math.min(.95,Math.max(.05,.5+move/60+(rnd()-.5)*.2));
+    bars.push([t0+i*60000,o,hi,lo,c,v,Math.round(v*(2*share-1)),0,0,Math.round(v/10)]);
+    px=c;
+  }
+  const closes=bars.map(b=>b[4]),ma=(i,p)=>{let s=0;for(let k=i-p+1;k<=i;k++)s+=closes[k];return s/p;};
+  const trades=[];let open=null;
+  for(let i=20;i<N;i++){
+    const m5=ma(i,5),m20=ma(i,20),p5=ma(i-1,5),p20=ma(i-1,20);
+    const up=p5<=p20&&m5>m20,dn=p5>=p20&&m5<m20;
+    if(open&&(i-open.i>=8||(open.dir>0&&dn)||(open.dir<0&&up))){
+      const ex=bars[i][4];
+      trades.push({entry_ns:open.t*1e6,exit_ns:bars[i][0]*1e6,entry_px:open.px,exit_px:ex,dir:open.dir,pnl:Math.round(((ex-open.px)*open.dir*POINT-COST)*100)/100,closed:true});
+      open=null;
+    }
+    if(!open&&(up||dn))open={i,t:bars[i][0],px:bars[i][4],dir:up?1:-1};
+  }
+  return {dates:{DEMO:{symbol:'WIN',label:ini.toLocaleDateString('pt-BR'),bars,strategies:{[KEYS[0]]:{trades}}}}};
+}
+function demoBook(b){const c=b[b.length-1][4],n=b.length,lv=[];
+  for(let k=1;k<=5;k++){lv.push({side:'buy',price:c-5*k,volume:Math.round(40+demoHash(n*11+k)*400)});lv.push({side:'sell',price:c+5*k,volume:Math.round(40+demoHash(n*13+k)*400)});}
+  return lv;}
+function demoTape(b){return b.slice(-7).reverse().map(x=>({t:hhmm(x[0]),px:fmt(x[4]),q:fmt(x[5]),buy:x[6]>=0}));}
+function drawEquity(list){const c=el('equity');if(!c)return;const r=c.getBoundingClientRect();if(!r.width)return;
+  const dpr=window.devicePixelRatio||1;c.width=r.width*dpr;c.height=r.height*dpr;
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,r.width,r.height);
+  const pts=[0];list.filter(t=>t.closed).forEach(t=>pts.push(pts[pts.length-1]+t.pnl));
+  if(pts.length<2)return;
+  const mx=Math.max(...pts),mn=Math.min(...pts),span=(mx-mn)||1,W=r.width,H=r.height;
+  const y=v=>H-4-(v-mn)/span*(H-8),x=i=>i/(pts.length-1)*W;
+  g.beginPath();pts.forEach((v,i)=>i?g.lineTo(x(i),y(v)):g.moveTo(x(i),y(v)));
+  g.strokeStyle=pts[pts.length-1]>=0?'#00f5b8':'#ff5a6e';g.lineWidth=1.5;g.shadowColor=g.strokeStyle;g.shadowBlur=8;g.stroke();}
+function startDemo(){
+  if(MODE==='demo')return;
+  stopLive();pausePlay();
+  if(MODE==='replay')REPLAY_DIA=DIA;
+  DEMO_SEED=1;DEMO_EV=demoSession(DEMO_SEED);MODE='demo';DIA='DEMO';
+  T=0;VCACHE=null;HOVER=null;FOLLOW=true;ANCHOR_T=null;SEL_TRADE=null;VPAN=0;VZOOM=1;
+  document.body.classList.remove('live','mockfeed');document.body.classList.add('demo');
+  el('simBanner').style.display='none';el('wrap').style.top='90px';
+  el('btnModeLive').classList.remove('on');el('btnModeReplay').classList.remove('on');el('btnModeDemo').classList.add('on');
+  el('btnModeLive').textContent='AO VIVO';
+  el('pillFeed').textContent='DEMO · DADOS FICTÍCIOS';el('pillRuntime').textContent='SIMULAÇÃO · EXECUÇÃO BLOQUEADA';
+  el('decLbl').textContent='SINAL FICTÍCIO';el('tapeRate').textContent='FICTÍCIO';
+  computeDayStats();setSpeed(60);renderReplay();
+  setMsg('DEMONSTRAÇÃO FICTÍCIA · dados gerados localmente');startPlay();}
+function demoNext(){DEMO_SEED++;DEMO_EV=demoSession(DEMO_SEED);T=0;VCACHE=null;ANCHOR_T=null;SEL_TRADE=null;computeDayStats();}
+function leaveDemo(){
+  if(MODE!=='demo')return;
+  pausePlay();MODE='replay';DEMO_EV=null;DIA=REPLAY_DIA;T=0;VCACHE=null;HOVER=null;FOLLOW=true;ANCHOR_T=null;SEL_TRADE=null;VPAN=0;VZOOM=1;
+  document.body.classList.remove('demo');el('btnModeDemo').classList.remove('on');el('rpSlider').value=0;
+  el('decLbl').textContent='SINAL DO REPLAY';el('tapeRate').textContent='—';computeDayStats();}
 
 /* --------------------------- AO VIVO --------------------------- */
 let LIVE_LAST_CANDLE=null,LIVE_CATS=0;
@@ -646,13 +709,13 @@ function applyLive(h,st,c){
     LASTBARS=LIVE_BARS;renderChart(LIVE_BARS,Date.now(),{});
   }catch(e){el('pillFeed').textContent='BACKEND OFFLINE';setMsg('Backend 8765 offline');}
 }
-function startLive(){pausePlay();MODE='live';document.body.classList.add('live');
+function startLive(){pausePlay();leaveDemo();MODE='live';document.body.classList.add('live');
   el('btnModeLive').classList.add('on');el('btnModeReplay').classList.remove('on');
   el('btnFollow').classList.add('on');FOLLOW=true;ANCHOR_T=null;
   el('stMsg').textContent='';el('pillFeed').textContent='AO VIVO · 250ms';
   pullLive();LIVE_TIMER=setInterval(pullLive,250);}
 function stopLive(){if(LIVE_TIMER){clearInterval(LIVE_TIMER);LIVE_TIMER=null;}}
-function startReplay(){stopLive();MODE='replay';document.body.classList.remove('live','mockfeed');
+function startReplay(){stopLive();leaveDemo();MODE='replay';document.body.classList.remove('live','mockfeed');
   el('simBanner').style.display='none';el('wrap').style.top='90px';
   el('btnModeLive').textContent='AO VIVO';
   el('btnModeReplay').classList.add('on');el('btnModeLive').classList.remove('on');
@@ -662,25 +725,25 @@ function startReplay(){stopLive();MODE='replay';document.body.classList.remove('
 async function loadDia(d,autoSpeed){DIA=d;T=0;playing=false;VCACHE=null;HOVER=null;FOLLOW=true;ANCHOR_T=null;SEL_TRADE=null;
   el('rpSlider').value=0;el('btnFollow').classList.add('on');computeDayStats();await loadTicks(d);
   if(autoSpeed)setSpeed(1);saveCfg();renderReplay();}
-function loop(now){if(!playing||MODE!=='replay')return;
+function loop(now){if(!playing||MODE==='live')return;
   const dt=Math.max(0,now-last);last=now;const w=windowRange();const durMs=w?(w[1]-w[0]):3600000;
-  if(durMs<=0){playing=false;return;}T+=(dt*SPEED)/durMs;if(T>=1){T=1;playing=false;}
+  if(durMs<=0){playing=false;return;}T+=(dt*SPEED)/durMs;if(T>=1){if(MODE==='demo')demoNext();else{T=1;playing=false;}}
   el('rpSlider').value=Math.round(T*1000);renderReplay();raf=requestAnimationFrame(loop);}
-function startPlay(){if(playing)return;if(MODE!=='replay'||!EVENTS||!DIA){setMsg('Selecione um pregão');return;}if(T>=1){T=0;VCACHE=null;}playing=true;last=performance.now();raf=requestAnimationFrame(loop);}
+function startPlay(){if(playing)return;if(MODE==='live'||!SRC()||!DIA){setMsg('Selecione um pregão');return;}if(T>=1){T=0;VCACHE=null;}playing=true;last=performance.now();raf=requestAnimationFrame(loop);}
 function pausePlay(){playing=false;}
-function nextTrade(){if(MODE!=='replay'||!EVENTS||!DIA)return;pausePlay();
-  const all=((EVENTS.dates[DIA].strategies||{})[KEYS[0]]||{}).trades||[],w=windowRange();if(!w||!all.length)return;
+function nextTrade(){if(MODE==='live'||!SRC()||!DIA)return;pausePlay();
+  const all=((SRC().dates[DIA].strategies||{})[KEYS[0]]||{}).trades||[],w=windowRange();if(!w||!all.length)return;
   const now=w[0]+T*(w[1]-w[0]),nxt=all.find(t=>t.entry_ns/1e6>now+1000),target=nxt?nxt.entry_ns/1e6:w[0];
   T=Math.max(0,Math.min(1,(target-w[0])/(w[1]-w[0])));SEL_TRADE=nxt?nxt.entry_ns:null;el('rpSlider').value=Math.round(T*1000);VCACHE=null;renderReplay();}
-function goTime(s){if(!s||MODE!=='replay')return;const [h,m]=s.split(':').map(Number),w=windowRange();if(!w)return;
+function goTime(s){if(!s||MODE==='live')return;const [h,m]=s.split(':').map(Number),w=windowRange();if(!w)return;
   const dt=new Date(w[0]);dt.setHours(h,m,0,0);pausePlay();T=Math.max(0,Math.min(1,(dt.getTime()-w[0])/(w[1]-w[0])));
   el('rpSlider').value=Math.round(T*1000);VCACHE=null;renderReplay();}
-function saveCfg(){try{localStorage.setItem('orion-replay',JSON.stringify({day:DIA,tf:TF,fid:FID,speed:SPEED,zoom:ZOOM,eixo:EIXO,estudo:ESTUDO,niveis:NIVEIS}));}catch(e){}}
+function saveCfg(){if(MODE==='demo')return;try{localStorage.setItem('orion-replay',JSON.stringify({day:DIA,tf:TF,fid:FID,speed:SPEED,zoom:ZOOM,eixo:EIXO,estudo:ESTUDO,niveis:NIVEIS}));}catch(e){}}
 function loadCfg(){try{return JSON.parse(localStorage.getItem('orion-replay')||'{}');}catch(e){return {};}}
 
-el('btnModeLive').onclick=startLive;el('btnModeReplay').onclick=startReplay;
-el('rpDay').onchange=e=>{pausePlay();loadDia(e.target.value,false);};
-el('rpFid').onchange=e=>{pausePlay();FID=e.target.value;VCACHE=null;saveCfg();loadDia(DIA,false);};
+el('btnModeLive').onclick=startLive;el('btnModeReplay').onclick=startReplay;el('btnModeDemo').onclick=startDemo;
+el('rpDay').onchange=e=>{leaveDemo();pausePlay();loadDia(e.target.value,false);};
+el('rpFid').onchange=e=>{leaveDemo();pausePlay();FID=e.target.value;VCACHE=null;saveCfg();loadDia(DIA,false);};
 el('rpZoom').onchange=e=>{ZOOM=Number(e.target.value);saveCfg();renderReplay();};
 el('rpEixo').onchange=e=>{EIXO=e.target.value;saveCfg();renderReplay();};
 el('rpEstudo').onchange=e=>{ESTUDO=e.target.value;saveCfg();renderReplay();};
@@ -702,19 +765,19 @@ cv.addEventListener('wheel',e=>{e.preventDefault();
   else{const cur=VIEW?VIEW.barW:8;BARW=Math.max(3,Math.min(40,cur*Math.exp(-e.deltaY/300)));ZOOM=0;el('rpZoom').value='0';}
   saveCfg();renderReplay();},{passive:false});
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
-  if(e.key===' '){e.preventDefault();MODE==='replay'?(playing?pausePlay():startPlay()):null;}
-  else if(e.key==='ArrowRight'&&MODE==='replay'){pausePlay();T=Math.min(1,T+0.02);VCACHE=null;el('rpSlider').value=Math.round(T*1000);renderReplay();}
-  else if(e.key==='ArrowLeft'&&MODE==='replay'){pausePlay();T=Math.max(0,T-0.02);VCACHE=null;el('rpSlider').value=Math.round(T*1000);renderReplay();}
+  if(e.key===' '){e.preventDefault();MODE!=='live'?(playing?pausePlay():startPlay()):null;}
+  else if(e.key==='ArrowRight'&&MODE!=='live'){pausePlay();T=Math.min(1,T+0.02);VCACHE=null;el('rpSlider').value=Math.round(T*1000);renderReplay();}
+  else if(e.key==='ArrowLeft'&&MODE!=='live'){pausePlay();T=Math.max(0,T-0.02);VCACHE=null;el('rpSlider').value=Math.round(T*1000);renderReplay();}
   else if(e.key==='ArrowUp'){setSpeed(SPEED+1);}else if(e.key==='ArrowDown'){setSpeed(SPEED-1);}
-  else if((e.key==='n'||e.key==='N')&&MODE==='replay'){nextTrade();}
+  else if((e.key==='n'||e.key==='N')&&MODE!=='live'){nextTrade();}
   else if(e.key==='f'||e.key==='F'){FOLLOW=true;ANCHOR_T=null;VPAN=0;VZOOM=1;el('btnFollow').classList.add('on');renderReplay();}
   else if(e.key==='0'){BARW=0;VZOOM=1;VPAN=0;ZOOM=0;EIXO='auto';el('rpZoom').value='0';el('rpEixo').value='auto';saveCfg();renderReplay();}});
 window.addEventListener('resize',()=>renderReplay());
 
 async function iniciar(){try{
   const re=await fetch('replay_events.json',{cache:'no-store'}).then(x=>x.json());EVENTS=re;
-  const sel=el('rpDay');Object.keys(EVENTS.dates).sort().forEach(d=>{const o=document.createElement('option');o.value=d;o.textContent=d.slice(6,8)+'/'+d.slice(4,6)+'/'+d.slice(0,4);sel.appendChild(o);});
-  const cfg=loadCfg();const dia=(cfg.day&&EVENTS.dates[cfg.day])?cfg.day:(EVENTS.dates['20261223']?'20261223':Object.keys(EVENTS.dates)[0]);
+  const sel=el('rpDay');Object.keys(SRC().dates).sort().forEach(d=>{const o=document.createElement('option');o.value=d;o.textContent=d.slice(6,8)+'/'+d.slice(4,6)+'/'+d.slice(0,4);sel.appendChild(o);});
+  const cfg=loadCfg();const dia=(cfg.day&&SRC().dates[cfg.day])?cfg.day:(SRC().dates['20261223']?'20261223':Object.keys(SRC().dates)[0]);
   if(cfg.tf)TF=cfg.tf;if(cfg.fid)FID=cfg.fid;ZOOM=cfg.zoom||0;EIXO=cfg.eixo||'auto';ESTUDO=cfg.estudo||'mm';NIVEIS=cfg.niveis===true;
   sel.value=dia;el('rpFid').value=FID;el('rpZoom').value=String(ZOOM);el('rpEixo').value=EIXO;el('rpEstudo').value=ESTUDO;
   document.querySelectorAll('.tfbtn[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf===TF));
@@ -986,14 +1049,36 @@ iniciar();
     lastPulse.set(el, now);
     el.animate([{ opacity: 0.45, textShadow: '0 0 14px rgba(54,222,186,.9)' }, { opacity: 1, textShadow: '0 0 0 rgba(54,222,186,0)' }], { duration: 480, easing: 'ease-out' });
   };
+  const ROLL = ['qLast', 'qVar', 'qVwap', 'btNet', 'btG', 'btL', 'biasNet', 'tkPnl', 'srNet', 'srWin', 'aggPct', 'decRing', 'tkMainPx'];
+  const roll = node => {
+    const t = node.textContent;
+    if (node._rv === t) return;
+    const prev = node._rv;
+    node._rv = t;
+    const now = performance.now();
+    if (!prev || reduceQuery.matches || document.hidden || now - (node._rt || 0) < 160) return;
+    node._rt = now;
+    node.textContent = '';
+    for (let i = 0; i < t.length; i++) {
+      const ch = t[i];
+      if (ch === ' ' || prev[i] === ch) { node.appendChild(document.createTextNode(ch)); continue; }
+      const s = document.createElement('span');
+      s.className = 'rc';
+      s.textContent = ch;
+      node.appendChild(s);
+    }
+  };
   const observer = new MutationObserver(list => {
     const seen = new Set();
     for (const m of list) {
       const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-      if (el && !seen.has(el)) { seen.add(el); pulse(el); }
+      if (!el || seen.has(el)) continue;
+      seen.add(el);
+      if (ROLL.includes(el.id)) roll(el);
+      pulse(el);
     }
   });
-  for (const id of ['qLast', 'qVar', 'decAct', 'pillFeed', 'pillRuntime', 'stMsg']) {
+  for (const id of ['qLast', 'qVar', 'decAct', 'pillFeed', 'pillRuntime', 'stMsg', ...ROLL]) {
     const el = document.getElementById(id);
     if (el) observer.observe(el, { childList: true, characterData: true, subtree: true });
   }
@@ -1003,7 +1088,7 @@ iniciar();
 })();
 </script>
 <script id="builder-demo-start">
-(function(){let attempts=0;const timer=setInterval(()=>{if(++attempts>100){clearInterval(timer);return}if(EVENTS&&DIA&&!TICK_LOADING[tickKey(DIA)]){clearInterval(timer);T=.84;VCACHE=null;el("rpSlider").value=Math.round(T*1000);renderReplay();setMsg("DEMONSTRAÇÃO FICTÍCIA · SEM CONEXÃO B3");}},100)})();
+(function(){let attempts=0;const timer=setInterval(()=>{if(++attempts>100){clearInterval(timer);return}if(SRC()&&DIA&&!TICK_LOADING[tickKey(DIA)]){clearInterval(timer);T=.84;VCACHE=null;el("rpSlider").value=Math.round(T*1000);renderReplay();setMsg("DEMONSTRAÇÃO FICTÍCIA · SEM CONEXÃO B3");}},100)})();
 </script>
 </body>
 </html>
