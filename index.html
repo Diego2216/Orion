@@ -814,9 +814,9 @@ iniciar();
 <script id="builder-motion-engine">
 (function () {
   const PRESETS = {
-    economico: { label: 'ECONÔMICO', dots: 900, particles: 30, fps: 30, trail: 0, dpr: 1 },
-    equilibrado: { label: 'EQUILIBRADO', dots: 1600, particles: 70, fps: 60, trail: 12, dpr: 1.25 },
-    cinematografico: { label: 'CINEMATOGRÁFICO', dots: 2600, particles: 140, fps: 60, trail: 28, dpr: 2 }
+    economico: { label: 'ECONÔMICO', surf: 0.3, particles: 30, fps: 30, trail: 0, dpr: 1 },
+    equilibrado: { label: 'EQUILIBRADO', surf: 0.5, particles: 70, fps: 60, trail: 12, dpr: 1.25 },
+    cinematografico: { label: 'CINEMATOGRÁFICO', surf: 0.65, particles: 140, fps: 60, trail: 28, dpr: 2 }
   };
   const KEY = 'orion.fx.quality';
   const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -830,21 +830,117 @@ iniciar();
   let scale = 1;
   let lw = 0, lh = 0, raf = 0, lastDraw = 0, slowFrames = 0;
   let mxT = 0, myT = 0, mxS = 0, myS = 0;
-  let dots = [], edges = [], gridPts = [], particles = [], orbitTrail = [];
+  let edges = [], gridPts = [], particles = [], orbitTrail = [];
   let proj = new Float32Array(0);
   const TILT = 0.38, ORBITS = [
     { rx: 1.3, ry: 0.42, tilt: 0.5, speed: 0.00011, phase: 0 },
     { rx: 1.45, ry: 0.3, tilt: -0.32, speed: -0.00007, phase: 2.1 }
   ];
 
-  function buildGlobe() {
-    const n = Math.round(P.dots * scale);
-    dots = [];
-    const golden = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < n; i++) {
-      const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), th = golden * i;
-      dots.push([Math.cos(th) * r, y, Math.sin(th) * r]);
+  const TEX_W = 480, TEX_H = 240, LX = -0.45, LY = 0.55, LZ = 0.7;
+  const LAND_SHAPES = [
+    { t: 1, p: [[-168,66],[-156,71],[-141,70],[-128,70],[-115,68],[-95,72],[-82,69],[-72,62],[-62,58],[-56,52],[-65,44],[-70,42],[-76,35],[-81,31],[-80,25],[-82,27],[-84,30],[-89,30],[-97,27],[-97,21],[-91,19],[-87,21],[-88,16],[-84,15],[-83,10],[-78,8],[-80,7],[-86,12],[-92,15],[-105,20],[-110,24],[-112,30],[-115,31],[-118,34],[-122,37],[-124,42],[-124,48],[-130,54],[-137,59],[-150,61],[-158,57],[-165,61]] },
+    { t: 1, p: [[-10,36],[-9,43],[-2,44],[-4,48],[2,51],[8,54],[10,57],[14,54],[20,55],[22,60],[30,60],[24,65],[17,62],[18,68],[28,71],[40,67],[44,68],[60,69],[70,73],[80,72],[100,77],[115,73],[130,71],[150,71],[170,70],[180,66],[178,64],[163,60],[160,54],[156,51],[142,47],[137,35],[130,33],[127,38],[125,40],[121,38],[122,31],[119,25],[110,21],[107,11],[105,9],[100,13],[100,6],[103,2],[98,8],[98,16],[93,20],[88,22],[80,15],[77,8],[72,21],[67,25],[57,25],[56,27],[50,30],[48,29],[51,25],[56,26],[59,22],[53,15],[43,13],[39,21],[35,28],[34,31],[36,36],[30,36],[26,37],[24,40],[20,40],[19,42],[13,45],[12,44],[16,38],[8,44],[3,43],[-1,37],[-5,36]] },
+    { t: 1, p: [[-17,21],[-16,28],[-10,30],[-6,36],[10,37],[11,33],[20,31],[32,31],[34,28],[38,20],[43,12],[51,12],[44,5],[40,-3],[39,-10],[41,-16],[35,-24],[33,-28],[27,-34],[20,-35],[18,-30],[12,-17],[13,-6],[9,-1],[9,4],[4,6],[-4,5],[-8,4],[-13,8],[-17,14]] },
+    { t: 1, p: [[114,-22],[122,-18],[130,-12],[137,-12],[142,-11],[146,-19],[153,-26],[150,-37],[141,-38],[136,-35],[131,-31],[124,-33],[115,-34],[113,-26]] },
+    { t: 1, p: [[-55,60],[-44,60],[-22,70],[-20,78],[-35,83],[-60,82],[-70,77],[-58,75],[-55,68]] },
+    { t: 1, p: [[130,31],[135,34],[141,38],[142,44],[140,41],[136,37],[130,33]] },
+    { t: 1, p: [[95,5],[106,-6],[104,-5],[95,2]] },
+    { t: 1, p: [[109,2],[117,7],[119,1],[116,-4],[110,-3]] },
+    { t: 1, p: [[131,-1],[141,-3],[150,-10],[141,-9],[138,-8]] },
+    { t: 1, p: [[44,-25],[47,-25],[50,-15],[49,-12],[44,-17]] },
+    { t: 1, p: [[-5,50],[1,51],[2,53],[-2,56],[-5,58],[-6,56],[-3,54],[-5,52]] },
+    { t: 1, p: [[-24,65],[-14,66],[-14,64],[-22,63]] },
+    { t: 1, p: [[-85,22],[-74,20],[-78,21],[-82,23]] },
+    { t: 1, p: [[-180,-78],[-90,-78],[0,-78],[90,-78],[180,-78],[180,-90],[-180,-90]] },
+    { t: 2, p: [[-80,8],[-74,11],[-64,11],[-60,8],[-51,4],[-50,0],[-44,-2],[-35,-5],[-39,-13],[-41,-22],[-48,-26],[-53,-34],[-58,-38],[-63,-41],[-66,-47],[-69,-52],[-68,-55],[-74,-52],[-75,-46],[-73,-37],[-71,-28],[-70,-18],[-76,-14],[-81,-6],[-80,0],[-78,2],[-77,6]] },
+    { t: 0, p: [[-94,58],[-90,63],[-82,64],[-78,62],[-77,57],[-79,52],[-82,51],[-89,56]] },
+    { t: 0, p: [[47,45],[53,47],[54,40],[53,37],[49,37],[49,41]] },
+    { t: 0, p: [[28,41],[30,46],[34,45],[38,47],[41,42],[36,41]] }
+  ];
+  const bbox = p => p.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]);
+  const inPoly = (p, x, y) => {
+    let c = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [xi, yi] = p[i], [xj, yj] = p[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
     }
+    return c;
+  };
+  let landTex = null;
+  function buildLandTex() {
+    if (landTex) return landTex;
+    const shapes = LAND_SHAPES.map(s => ({ t: s.t, p: s.p, b: bbox(s.p) }));
+    landTex = new Uint8Array(TEX_W * TEX_H);
+    for (let r = 0; r < TEX_H; r++) {
+      const lat = 90 - ((r + 0.5) / TEX_H) * 180;
+      for (let c = 0; c < TEX_W; c++) {
+        const lon = ((c + 0.5) / TEX_W) * 360 - 180;
+        let t = 0;
+        for (const s of shapes) if (lon >= s.b[0] && lon <= s.b[2] && lat >= s.b[1] && lat <= s.b[3] && inPoly(s.p, lon, lat)) t = s.t;
+        landTex[r * TEX_W + c] = t;
+      }
+    }
+    return landTex;
+  }
+
+  const PAL = new Uint8ClampedArray(3 * 32 * 4);
+  const SURF_BASE = [[40, 120, 170, 60], [90, 225, 245, 235], [70, 255, 205, 255]];
+  for (let ty = 0; ty < 3; ty++) {
+    for (let l = 0; l < 32; l++) {
+      const f = l / 31, b = SURF_BASE[ty], o = (ty * 32 + l) * 4, k = 0.3 + 0.9 * f;
+      PAL[o] = b[0] * k; PAL[o + 1] = b[1] * k; PAL[o + 2] = b[2] * k; PAL[o + 3] = b[3] * (0.4 + 0.6 * f);
+    }
+  }
+
+  const PAL32 = new Uint32Array(PAL.buffer);
+  const globeR = () => Math.min(lw, lh) * 0.42;
+  const surfCv = document.createElement('canvas');
+  const surfCtx = surfCv.getContext('2d');
+  let surfData = null, surf32 = null, pxCount = 0, pxOut = null, pxCol = null, pxRow = null, pxLum = null;
+
+  function buildSurface() {
+    const R = globeR(), N = Math.max(48, Math.round(2 * R * P.surf * scale));
+    buildLandTex();
+    surfCv.width = N;
+    surfCv.height = N;
+    surfData = surfCtx.createImageData(N, N);
+    surf32 = new Uint32Array(surfData.data.buffer);
+    pxOut = new Int32Array(N * N);
+    pxCol = new Float32Array(N * N);
+    pxRow = new Int32Array(N * N);
+    pxLum = new Uint8Array(N * N);
+    pxCount = 0;
+    const cT = Math.cos(TILT), sT = Math.sin(TILT), ln = Math.hypot(LX, LY, LZ);
+    for (let j = 0; j < N; j++) {
+      for (let i = 0; i < N; i++) {
+        const vx = ((i + 0.5) / N) * 2 - 1, vy = 1 - ((j + 0.5) / N) * 2, r2 = vx * vx + vy * vy;
+        if (r2 >= 1) continue;
+        const vz = Math.sqrt(1 - r2);
+        const yb = Math.max(-1, Math.min(1, vy * cT + vz * sT)), z1 = -vy * sT + vz * cT;
+        const row = Math.min(TEX_H - 1, Math.floor(((Math.PI / 2 - Math.asin(yb)) / Math.PI) * TEX_H));
+        const shade = Math.max(0, (vx * LX + vy * LY + vz * LZ) / ln), rim = Math.pow(1 - vz, 2.2);
+        const n = pxCount++;
+        pxOut[n] = j * N + i;
+        pxCol[n] = ((Math.atan2(vx, z1) + Math.PI) / (2 * Math.PI)) * TEX_W;
+        pxRow[n] = row * TEX_W;
+        pxLum[n] = Math.round(Math.min(1, 0.2 + 0.68 * shade + 0.55 * rim) * 31);
+      }
+    }
+  }
+
+  function paintSurface(t) {
+    const k = ((t * 0.00006) * TEX_W) / (2 * Math.PI), tex = landTex;
+    for (let q = 0; q < pxCount; q++) {
+      let c = Math.floor(pxCol[q] - k) % TEX_W;
+      if (c < 0) c += TEX_W;
+      surf32[pxOut[q]] = PAL32[tex[pxRow[q] + c] * 32 + pxLum[q]];
+    }
+    surfCtx.putImageData(surfData, 0, 0);
+  }
+
+  function buildGlobe() {
+    buildSurface();
     gridPts = [];
     edges = [];
     const idx = (la, lo) => {
@@ -901,8 +997,8 @@ iniciar();
     mxS += (mxT - mxS) * 0.05;
     myS += (myT - myS) * 0.05;
     g.clearRect(0, 0, lw, lh);
-    const R = Math.min(lw, lh) * 0.42;
-    const cx = lw * 0.5 + mxS * 14, cy = lh * 0.52 + myS * 10;
+    const R = globeR();
+    const cx = lw * 0.76 + mxS * 14, cy = lh * 0.5 + myS * 10;
 
     const halo = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.6);
     halo.addColorStop(0, 'rgba(51,214,255,0.13)');
@@ -912,35 +1008,18 @@ iniciar();
     g.arc(cx, cy, R * 1.6, 0, Math.PI * 2);
     g.fill();
 
+    paintSurface(t);
+    g.drawImage(surfCv, cx - R, cy - R, R * 2, R * 2);
     project(t);
     g.lineWidth = 0.7;
-    for (const front of [false, true]) {
-      g.strokeStyle = front ? 'rgba(90,220,255,0.42)' : 'rgba(90,220,255,0.12)';
-      g.beginPath();
-      for (const [a, b] of edges) {
-        const za = proj[a * 3 + 2], zb = proj[b * 3 + 2];
-        if ((za + zb > 0) !== front) continue;
-        g.moveTo(cx + proj[a * 3] * R, cy - proj[a * 3 + 1] * R);
-        g.lineTo(cx + proj[b * 3] * R, cy - proj[b * 3 + 1] * R);
-      }
-      g.stroke();
+    g.strokeStyle = 'rgba(90,220,255,0.2)';
+    g.beginPath();
+    for (const [a, b] of edges) {
+      if (proj[a * 3 + 2] + proj[b * 3 + 2] <= 0) continue;
+      g.moveTo(cx + proj[a * 3] * R, cy - proj[a * 3 + 1] * R);
+      g.lineTo(cx + proj[b * 3] * R, cy - proj[b * 3 + 1] * R);
     }
-
-    const buckets = [[], [], []];
-    for (let i = 0; i < dots.length; i++) {
-      const d = dots[i];
-      const x1 = d[0] * Math.cos(t * 0.00006) + d[2] * Math.sin(t * 0.00006);
-      const z1 = -d[0] * Math.sin(t * 0.00006) + d[2] * Math.cos(t * 0.00006);
-      const z2 = d[1] * Math.sin(TILT) + z1 * Math.cos(TILT);
-      const b = z2 > 0.35 ? 2 : z2 > -0.1 ? 1 : 0;
-      buckets[b].push(cx + x1 * R, cy - (d[1] * Math.cos(TILT) - z1 * Math.sin(TILT)) * R);
-    }
-    const colors = ['rgba(90,220,255,0.10)', 'rgba(120,240,255,0.35)', 'rgba(190,250,255,0.9)'];
-    for (let b = 0; b < 3; b++) {
-      g.fillStyle = colors[b];
-      const arr = buckets[b];
-      for (let k = 0; k < arr.length; k += 2) g.fillRect(arr[k] - 0.7, arr[k + 1] - 0.7, 1.4, 1.4);
-    }
+    g.stroke();
 
     for (let oi = 0; oi < ORBITS.length; oi++) {
       const o = ORBITS[oi];

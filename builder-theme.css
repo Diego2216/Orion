@@ -66,6 +66,16 @@ body.demo #demoBadge{display:flex}
 #aggRing{position:relative;border-width:4px;background:none;box-shadow:0 0 22px rgba(54,222,186,.3)}
 #aggRing::before{content:'';position:absolute;inset:-8px;border-radius:50%;border:1px dashed rgba(54,222,186,.35);animation:orionOrbit 16s linear infinite}
 #equity{display:block;width:100%;height:46px;margin-bottom:10px}
+#aggRing{width:50px;height:50px;border-width:3px}
+#aggRing b{font-size:14px}
+#aggRing small{font-size:7px}
+#aggBody{gap:10px;padding:6px 10px}
+#btNet{font-size:44px}
+#btTotals #btG,#btTotals #btL{font-size:22px}
+#qVar{font-size:16px;font-weight:700}
+#biasNet{font-size:15px;font-weight:700}
+#srWin,#srNet{font-size:20px;font-weight:700}
+#srMax{font-size:13px}
 
 #ctrls select,#ctrls input,#ctrls button{background:rgba(6,14,26,.5);border:1px solid rgba(157,200,230,.16);color:#c9dbeb}
 
