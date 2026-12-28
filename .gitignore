@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+.env.*
+node_modules/
+research_output/
+v2_results/
+local-data/
+*.pkl
+*.jsonl.gz

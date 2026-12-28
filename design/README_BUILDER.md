@@ -1,0 +1,2 @@
+# ORION - Builder preview
+Execute npm run dev. Dados ficticios. Modo ao vivo bloqueado. Alterar apenas CSS e HTML visual, preservar IDs, classes, canvas, handlers, JavaScript original e APIs. Nao migrar framework. Para retorno ao Antigravity aplicar somente diff visual ao index original; excluir builder-preview-only e builder-preview-guard. Nunca substituir JSON reais ou backend por arquivos desta previa. Homologar localmente antes de operar.
